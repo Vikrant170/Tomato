@@ -5,4 +5,9 @@ export const config = {
   host: process.env.HOST ?? '0.0.0.0',
   nodeEnv: process.env.NODE_ENV ?? 'development',
   jwtSecret: process.env.JWT_SECRET ?? 'tomato_dev_jwt_secret_change_in_prod',
+  databaseUrl:
+    process.env.DATABASE_URL ??
+    'postgres://tomato:tomato_dev_password@localhost:5432/tomato_live',
+  enableEvalHooks: process.env.ENABLE_EVAL_HOOKS === 'true',
+  autoMigrate: process.env.AUTO_MIGRATE === 'true',
 } as const;

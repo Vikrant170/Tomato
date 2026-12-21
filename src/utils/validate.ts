@@ -1,7 +1,10 @@
-import { z, type ZodSchema } from 'zod';
+import { z } from 'zod';
 import { AppError } from '../errors.js';
 
-export function parseWithSchema<T>(schema: ZodSchema<T>, data: unknown): T {
+export function parseWithSchema<TSchema extends z.ZodTypeAny>(
+  schema: TSchema,
+  data: unknown
+): z.infer<TSchema> {
   const result = schema.safeParse(data);
   if (!result.success) {
     throw new AppError(400, 'VALIDATION_ERROR', 'Request validation failed', {
