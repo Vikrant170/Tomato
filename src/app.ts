@@ -7,6 +7,7 @@ import { registerEvalRoutes } from './modules/eval/routes.js';
 import { registerOrderRoutes } from './modules/orders/routes.js';
 import { registerPaymentRoutes } from './modules/payments/routes.js';
 import { registerRiderRoutes } from './modules/riders/routes.js';
+import { registerSupportRoutes } from './modules/support/routes.js';
 import { registerTrackingRoutes } from './modules/tracking/routes.js';
 import { authenticate, requireRole, ROLES, signToken } from './plugins/auth.js';
 import { parseWithSchema, z } from './utils/validate.js';
@@ -175,6 +176,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await registerDispatchRoutes(app);
   await registerTrackingRoutes(app);
   await app.register(registerPaymentRoutes);
+  await registerSupportRoutes(app);
 
   return app;
 }
