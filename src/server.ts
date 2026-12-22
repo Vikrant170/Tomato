@@ -1,6 +1,11 @@
 import { config } from './config.js';
 import { buildApp } from './app.js';
 import { runMigrations } from './db/migrate.js';
+import { closeDispatchQueue } from './modules/dispatch/queue.js';
+import {
+  startDispatchWorker,
+  stopDispatchWorker,
+} from './modules/dispatch/worker.js';
 import {
   startOfflineSweepInterval,
   stopOfflineSweepInterval,
@@ -13,8 +18,14 @@ async function start() {
   const app = await buildApp();
   startOfflineSweepInterval();
 
+  if (config.runWorkerInApi) {
+    startDispatchWorker();
+  }
+
   const shutdown = async () => {
     stopOfflineSweepInterval();
+    await stopDispatchWorker();
+    await closeDispatchQueue();
     await app.close();
     process.exit(0);
   };

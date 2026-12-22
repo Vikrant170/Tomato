@@ -2,6 +2,7 @@ import Fastify, { type FastifyError, type FastifyInstance } from 'fastify';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
 import { AppError, formatErrorResponse } from './errors.js';
+import { registerDispatchRoutes } from './modules/dispatch/routes.js';
 import { registerEvalRoutes } from './modules/eval/routes.js';
 import { registerOrderRoutes } from './modules/orders/routes.js';
 import { registerRiderRoutes } from './modules/riders/routes.js';
@@ -169,6 +170,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await registerEvalRoutes(app);
   await registerOrderRoutes(app);
   await registerRiderRoutes(app);
+  await registerDispatchRoutes(app);
 
   return app;
 }

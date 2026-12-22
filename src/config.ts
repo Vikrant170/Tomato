@@ -11,5 +11,7 @@ export const config = {
   redisUrl: process.env.REDIS_URL ?? 'redis://localhost:6379',
   enableEvalHooks: process.env.ENABLE_EVAL_HOOKS === 'true',
   autoMigrate: process.env.AUTO_MIGRATE === 'true',
+  runWorkerInApi: process.env.RUN_WORKER_IN_API !== 'false',
   riderOfflineThresholdMs: 60_000,
+  offerTtlMs: 30_000,
 } as const;

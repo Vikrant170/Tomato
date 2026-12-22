@@ -111,6 +111,12 @@ vi.mock('../src/db/index.js', () => {
   };
 });
 
+vi.mock('../src/modules/dispatch/queue.js', () => ({
+  enqueueDispatchOrder: async () => {},
+  enqueueOfferTimeout: async () => {},
+  closeDispatchQueue: async () => {},
+}));
+
 import { buildApp } from '../src/app.js';
 
 describe('M2: Order State Machine Unit Tests', () => {

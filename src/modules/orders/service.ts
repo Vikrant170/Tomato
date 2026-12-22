@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { query, withTransaction } from '../../db/index.js';
 import { AppError } from '../../errors.js';
 import type { AuthUser } from '../../plugins/auth.js';
+import { enqueueDispatchOrder } from '../dispatch/queue.js';
 import { validateOrderTransition, type OrderStatus } from './stateMachine.js';
 
 export interface OrderItem {
@@ -197,7 +198,7 @@ export async function transitionOrderStatus(params: {
 }): Promise<OrderDTO> {
   const { orderId, toStatus, actor, viaPaymentWebhook = false } = params;
 
-  return withTransaction(async (client) => {
+  const updatedOrder = await withTransaction(async (client) => {
     const res = await client.query<OrderRow>(
       `SELECT * FROM orders WHERE id = $1 FOR UPDATE`,
       [orderId]
@@ -255,4 +256,10 @@ export async function transitionOrderStatus(params: {
 
     return toOrderDTO(updatedRes.rows[0]);
   });
+
+  if (toStatus === 'READY') {
+    await enqueueDispatchOrder(orderId);
+  }
+
+  return updatedOrder;
 }
