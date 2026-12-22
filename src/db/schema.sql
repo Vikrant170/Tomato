@@ -76,3 +76,12 @@ CREATE TABLE IF NOT EXISTS dispatch_offers (
 CREATE INDEX IF NOT EXISTS idx_dispatch_offers_rider_status ON dispatch_offers(rider_id, status);
 CREATE INDEX IF NOT EXISTS idx_dispatch_offers_order_status ON dispatch_offers(order_id, status);
 
+CREATE TABLE IF NOT EXISTS payment_events (
+  id TEXT PRIMARY KEY,
+  order_id UUID NOT NULL REFERENCES orders(id),
+  event_type TEXT NOT NULL,
+  amount NUMERIC(10, 2) NOT NULL,
+  raw_payload JSONB NOT NULL,
+  processed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+

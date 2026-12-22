@@ -5,6 +5,7 @@ import { AppError, formatErrorResponse } from './errors.js';
 import { registerDispatchRoutes } from './modules/dispatch/routes.js';
 import { registerEvalRoutes } from './modules/eval/routes.js';
 import { registerOrderRoutes } from './modules/orders/routes.js';
+import { registerPaymentRoutes } from './modules/payments/routes.js';
 import { registerRiderRoutes } from './modules/riders/routes.js';
 import { registerTrackingRoutes } from './modules/tracking/routes.js';
 import { authenticate, requireRole, ROLES, signToken } from './plugins/auth.js';
@@ -173,6 +174,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await registerRiderRoutes(app);
   await registerDispatchRoutes(app);
   await registerTrackingRoutes(app);
+  await app.register(registerPaymentRoutes);
 
   return app;
 }
