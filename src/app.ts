@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import Fastify, { type FastifyError, type FastifyInstance } from 'fastify';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
@@ -85,6 +87,20 @@ export async function buildApp(): Promise<FastifyInstance> {
       .status(404)
       .send(formatErrorResponse('NOT_FOUND', 'Route not found'));
   });
+
+  app.get(
+    '/demo',
+    {
+      schema: {
+        hide: true,
+      },
+    },
+    async (_request, reply) => {
+      const htmlPath = path.join(process.cwd(), 'public', 'index.html');
+      const html = fs.readFileSync(htmlPath, 'utf8');
+      return reply.type('text/html; charset=utf-8').send(html);
+    }
+  );
 
   app.get(
     '/health',
