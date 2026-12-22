@@ -4,6 +4,7 @@ import swaggerUi from '@fastify/swagger-ui';
 import { AppError, formatErrorResponse } from './errors.js';
 import { registerEvalRoutes } from './modules/eval/routes.js';
 import { registerOrderRoutes } from './modules/orders/routes.js';
+import { registerRiderRoutes } from './modules/riders/routes.js';
 import { authenticate, requireRole, ROLES, signToken } from './plugins/auth.js';
 import { parseWithSchema, z } from './utils/validate.js';
 
@@ -167,6 +168,7 @@ export async function buildApp(): Promise<FastifyInstance> {
 
   await registerEvalRoutes(app);
   await registerOrderRoutes(app);
+  await registerRiderRoutes(app);
 
   return app;
 }

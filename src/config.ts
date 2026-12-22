@@ -8,6 +8,8 @@ export const config = {
   databaseUrl:
     process.env.DATABASE_URL ??
     'postgres://tomato:tomato_dev_password@localhost:5432/tomato_live',
+  redisUrl: process.env.REDIS_URL ?? 'redis://localhost:6379',
   enableEvalHooks: process.env.ENABLE_EVAL_HOOKS === 'true',
   autoMigrate: process.env.AUTO_MIGRATE === 'true',
+  riderOfflineThresholdMs: 60_000,
 } as const;
