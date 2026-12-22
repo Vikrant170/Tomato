@@ -2,7 +2,10 @@ import crypto from 'node:crypto';
 import { query, withTransaction } from '../../db/index.js';
 import { AppError } from '../../errors.js';
 import type { AuthUser } from '../../plugins/auth.js';
+import { estimateOrderEtaSeconds } from '../../utils/geo.js';
 import { enqueueDispatchOrder } from '../dispatch/queue.js';
+import { getRiderLocation } from '../riders/locationService.js';
+import { publishOrderEvent } from '../tracking/pubsub.js';
 import { validateOrderTransition, type OrderStatus } from './stateMachine.js';
 
 export interface OrderItem {
@@ -260,6 +263,26 @@ export async function transitionOrderStatus(params: {
   if (toStatus === 'READY') {
     await enqueueDispatchOrder(orderId);
   }
+
+  const riderLoc = updatedOrder.rider_id
+    ? await getRiderLocation(updatedOrder.rider_id).catch(() => null)
+    : null;
+
+  await publishOrderEvent(orderId, {
+    type: 'status',
+    status: updatedOrder.status,
+    rider_id: updatedOrder.rider_id,
+    rider_location: riderLoc ? { lat: riderLoc.lat, lng: riderLoc.lng } : null,
+    eta_seconds: estimateOrderEtaSeconds({
+      status: updatedOrder.status,
+      riderLat: riderLoc?.lat ?? null,
+      riderLng: riderLoc?.lng ?? null,
+      pickupLat: updatedOrder.pickup_lat,
+      pickupLng: updatedOrder.pickup_lng,
+      deliveryLat: updatedOrder.delivery_lat,
+      deliveryLng: updatedOrder.delivery_lng,
+    }),
+  }).catch(() => {});
 
   return updatedOrder;
 }

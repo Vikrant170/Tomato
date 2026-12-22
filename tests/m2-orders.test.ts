@@ -117,6 +117,19 @@ vi.mock('../src/modules/dispatch/queue.js', () => ({
   closeDispatchQueue: async () => {},
 }));
 
+vi.mock('../src/modules/tracking/pubsub.js', () => ({
+  publishOrderEvent: async () => {},
+}));
+
+vi.mock('../src/modules/riders/locationService.js', () => ({
+  findNearestOnlineRiders: async () => [],
+  updateRiderLocation: async () => ({}),
+  getRiderLocation: async () => null,
+  sweepOfflineRiders: async () => [],
+  startOfflineSweepInterval: () => {},
+  stopOfflineSweepInterval: () => {},
+}));
+
 import { buildApp } from '../src/app.js';
 
 describe('M2: Order State Machine Unit Tests', () => {

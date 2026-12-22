@@ -61,6 +61,10 @@ vi.mock('../src/modules/dispatch/queue.js', () => ({
   closeDispatchQueue: async () => {},
 }));
 
+vi.mock('../src/modules/tracking/pubsub.js', () => ({
+  publishOrderEvent: async () => {},
+}));
+
 vi.mock('../src/modules/riders/locationService.js', () => ({
   findNearestOnlineRiders: async () => nearbyRidersList,
   updateRiderLocation: async () => ({}),

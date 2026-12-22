@@ -1,7 +1,12 @@
 import { config } from '../../config.js';
 import { query, withTransaction } from '../../db/index.js';
 import { AppError } from '../../errors.js';
-import { findNearestOnlineRiders } from '../riders/locationService.js';
+import { estimateOrderEtaSeconds } from '../../utils/geo.js';
+import {
+  findNearestOnlineRiders,
+  getRiderLocation,
+} from '../riders/locationService.js';
+import { publishOrderEvent } from '../tracking/pubsub.js';
 import { enqueueDispatchOrder, enqueueOfferTimeout } from './queue.js';
 
 const SEARCH_RADII_KM = [3, 7, 15, 50] as const;
@@ -167,7 +172,7 @@ export async function acceptOfferForRider(params: {
 }) {
   const { riderId, offerId } = params;
 
-  return withTransaction(async (client) => {
+  const result = await withTransaction(async (client) => {
     const offerRes = await client.query<{
       id: string;
       order_id: string;
@@ -285,4 +290,30 @@ export async function acceptOfferForRider(params: {
       },
     };
   });
+
+  const riderLoc = await getRiderLocation(riderId).catch(() => null);
+  const ord = result.order as unknown as {
+    status: string;
+    pickup_lat: number;
+    pickup_lng: number;
+    delivery_lat: number;
+    delivery_lng: number;
+  };
+  await publishOrderEvent(result.order_id, {
+    type: 'rider_assigned',
+    status: ord.status,
+    rider_id: riderId,
+    rider_location: riderLoc ? { lat: riderLoc.lat, lng: riderLoc.lng } : null,
+    eta_seconds: estimateOrderEtaSeconds({
+      status: ord.status,
+      riderLat: riderLoc?.lat ?? null,
+      riderLng: riderLoc?.lng ?? null,
+      pickupLat: ord.pickup_lat,
+      pickupLng: ord.pickup_lng,
+      deliveryLat: ord.delivery_lat,
+      deliveryLng: ord.delivery_lng,
+    }),
+  }).catch(() => {});
+
+  return result;
 }

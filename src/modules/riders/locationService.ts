@@ -1,6 +1,8 @@
 import { config } from '../../config.js';
 import { query } from '../../db/index.js';
 import { redis, REDIS_KEYS } from '../../redis/index.js';
+import { estimateOrderEtaSeconds } from '../../utils/geo.js';
+import { publishOrderEvent } from '../tracking/pubsub.js';
 
 export interface RiderLocation {
   rider_id: string;
@@ -32,6 +34,38 @@ export async function updateRiderLocation(params: {
     updated_at: String(nowMs),
   });
   await pipeline.exec();
+
+  const activeOrders = await query<{
+    id: string;
+    status: string;
+    pickup_lat: number;
+    pickup_lng: number;
+    delivery_lat: number;
+    delivery_lng: number;
+  }>(
+    `SELECT id, status, pickup_lat, pickup_lng, delivery_lat, delivery_lng
+     FROM orders
+     WHERE rider_id = $1 AND status IN ('READY', 'PICKED_UP')`,
+    [riderId]
+  ).catch(() => ({ rows: [] }));
+
+  for (const order of activeOrders.rows) {
+    await publishOrderEvent(order.id, {
+      type: 'location',
+      status: order.status,
+      rider_id: riderId,
+      rider_location: { lat, lng },
+      eta_seconds: estimateOrderEtaSeconds({
+        status: order.status,
+        riderLat: lat,
+        riderLng: lng,
+        pickupLat: order.pickup_lat,
+        pickupLng: order.pickup_lng,
+        deliveryLat: order.delivery_lat,
+        deliveryLng: order.delivery_lng,
+      }),
+    }).catch(() => {});
+  }
 
   return {
     rider_id: riderId,
