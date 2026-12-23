@@ -71,6 +71,7 @@ async function main() {
 
   const orderAssignMap = new Map<string, string>();
   const riderActiveOrders = new Map<string, Set<string>>();
+  const ridersWithTwoOrders = new Set<string>();
   let doubleAssignments = 0;
   let capacityBreaches = 0;
   let acceptedOffersCount = 0;
@@ -103,6 +104,7 @@ async function main() {
           });
 
           if (offersRes.status === 200 && offersRes.data.offers?.length > 0) {
+            const acceptedOrderIds: string[] = [];
             for (const offer of offersRes.data.offers) {
               const acceptRes = await api<{ order_id?: string }>(
                 `/api/riders/${rider.id}/offers/${offer.offer_id}/accept`,
@@ -125,32 +127,38 @@ async function main() {
                 }
                 const activeSet = riderActiveOrders.get(rider.id)!;
                 activeSet.add(offer.order_id);
+                if (activeSet.size === 2) {
+                  ridersWithTwoOrders.add(rider.id);
+                }
                 if (activeSet.size > RIDER_CAPACITY) {
                   capacityBreaches++;
                 }
+                acceptedOrderIds.push(offer.order_id);
+              }
+            }
 
-                // Transition PICKED_UP -> DELIVERED
-                await api(`/api/orders/${offer.order_id}/status`, {
-                  method: 'POST',
-                  headers: {
-                    'content-type': 'application/json',
-                    authorization: `Bearer ${rider.token}`,
-                  },
-                  body: JSON.stringify({ status: 'PICKED_UP' }),
-                });
+            for (const orderId of acceptedOrderIds) {
+              await api(`/api/orders/${orderId}/status`, {
+                method: 'POST',
+                headers: {
+                  'content-type': 'application/json',
+                  authorization: `Bearer ${rider.token}`,
+                },
+                body: JSON.stringify({ status: 'PICKED_UP' }),
+              });
+              await sleep(300);
 
-                const delivered = await api(`/api/orders/${offer.order_id}/status`, {
-                  method: 'POST',
-                  headers: {
-                    'content-type': 'application/json',
-                    authorization: `Bearer ${rider.token}`,
-                  },
-                  body: JSON.stringify({ status: 'DELIVERED' }),
-                });
-                if (delivered.status === 200) {
-                  deliveredCount++;
-                  activeSet.delete(offer.order_id);
-                }
+              const delivered = await api(`/api/orders/${orderId}/status`, {
+                method: 'POST',
+                headers: {
+                  'content-type': 'application/json',
+                  authorization: `Bearer ${rider.token}`,
+                },
+                body: JSON.stringify({ status: 'DELIVERED' }),
+              });
+              if (delivered.status === 200) {
+                deliveredCount++;
+                riderActiveOrders.get(rider.id)?.delete(orderId);
               }
             }
           }
@@ -238,8 +246,8 @@ async function main() {
     );
   }
 
-  // Wait up to 45s for dispatch + deliveries to settle
-  const deadline = Date.now() + 45_000;
+  // Wait up to 90s for dispatch + deliveries to settle
+  const deadline = Date.now() + 90_000;
   while (Date.now() < deadline && deliveredCount < ORDER_COUNT) {
     await sleep(1_000);
   }
@@ -253,6 +261,7 @@ async function main() {
   console.log(`Orders Created:     ${createdOrderIds.length}`);
   console.log(`Offers Accepted:    ${acceptedOffersCount}`);
   console.log(`Orders Delivered:   ${deliveredCount}`);
+  console.log(`Riders w/ 2 Orders: ${ridersWithTwoOrders.size}`);
   console.log(`Double Assignments: ${doubleAssignments}`);
   console.log(`Capacity Breaches:  ${capacityBreaches}`);
 
