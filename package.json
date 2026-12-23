@@ -15,6 +15,8 @@
   "dependencies": {
     "@fastify/swagger": "^9.4.2",
     "@fastify/swagger-ui": "^5.2.2",
+    "@types/jsonwebtoken": "^9.0.9",
+    "@types/node": "^22.13.10",
     "@types/pg": "^8.23.1",
     "bullmq": "^6.9.0",
     "dotenv": "^16.4.7",
@@ -22,13 +24,11 @@
     "ioredis": "^6.2.0",
     "jsonwebtoken": "^9.0.2",
     "pg": "^8.23.1",
+    "typescript": "^5.8.2",
     "zod": "^3.24.2"
   },
   "devDependencies": {
-    "@types/jsonwebtoken": "^9.0.9",
-    "@types/node": "^22.13.10",
     "tsx": "^4.19.3",
-    "typescript": "^5.8.2",
     "vitest": "^3.0.8"
   }
 }
