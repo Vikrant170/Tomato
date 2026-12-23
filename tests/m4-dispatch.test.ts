@@ -18,6 +18,8 @@ interface MockOrder {
   rider_id: string | null;
   pickup_lat: number;
   pickup_lng: number;
+  delivery_lat: number;
+  delivery_lng: number;
   total: number;
 }
 
@@ -87,6 +89,25 @@ vi.mock('../src/db/index.js', () => {
       return { rows: order ? [order] : [], rowCount: order ? 1 : 0 };
     }
 
+    if (sql.startsWith('SELECT rider_id, pickup_lat, pickup_lng, delivery_lat, delivery_lng')) {
+      const riderIds = new Set(params[0] as string[]);
+      const rows = [...mockOrders.values()]
+        .filter(
+          (o) =>
+            o.rider_id &&
+            riderIds.has(o.rider_id) &&
+            (o.status === 'READY' || o.status === 'PICKED_UP')
+        )
+        .map((o) => ({
+          rider_id: o.rider_id!,
+          pickup_lat: o.pickup_lat,
+          pickup_lng: o.pickup_lng,
+          delivery_lat: o.delivery_lat,
+          delivery_lng: o.delivery_lng,
+        }));
+      return { rows, rowCount: rows.length };
+    }
+
     if (sql.startsWith('SELECT id FROM dispatch_offers')) {
       const orderId = String(params[0]);
       const active = [...mockOffers.values()].filter(
@@ -110,12 +131,12 @@ vi.mock('../src/db/index.js', () => {
       return { rows: ids.map((rider_id) => ({ rider_id })), rowCount: ids.length };
     }
 
-    if (sql.startsWith('SELECT id FROM users')) {
+    if (sql.startsWith('SELECT id, active_order_count FROM users')) {
       const ids = params[0] as string[];
       const eligible = ids
         .map((id) => mockRiders.get(id))
         .filter((r): r is MockRider => Boolean(r && r.active_order_count < r.capacity))
-        .map((r) => ({ id: r.id }));
+        .map((r) => ({ id: r.id, active_order_count: r.active_order_count }));
       return { rows: eligible, rowCount: eligible.length };
     }
 
@@ -255,6 +276,8 @@ describe('M4: Async Dispatch, Offer Timeout & Concurrency Safety', () => {
       rider_id: null,
       pickup_lat: 12.9716,
       pickup_lng: 77.5946,
+      delivery_lat: 12.9816,
+      delivery_lng: 77.6046,
       total: 200,
     });
     nearbyRidersList = [{ rider_id: rider1Id, distance_km: 0.4 }];
@@ -285,6 +308,8 @@ describe('M4: Async Dispatch, Offer Timeout & Concurrency Safety', () => {
       rider_id: null,
       pickup_lat: 12.9716,
       pickup_lng: 77.5946,
+      delivery_lat: 12.9816,
+      delivery_lng: 77.6046,
       total: 250,
     });
 
@@ -341,6 +366,8 @@ describe('M4: Async Dispatch, Offer Timeout & Concurrency Safety', () => {
         rider_id: null,
         pickup_lat: 12.97,
         pickup_lng: 77.59,
+        delivery_lat: 12.98,
+        delivery_lng: 77.6,
         total: 100,
       });
     }
@@ -391,6 +418,8 @@ describe('M4: Async Dispatch, Offer Timeout & Concurrency Safety', () => {
       rider_id: null,
       pickup_lat: 12.97,
       pickup_lng: 77.59,
+      delivery_lat: 12.98,
+      delivery_lng: 77.6,
       total: 150,
     });
 
@@ -428,5 +457,61 @@ describe('M4: Async Dispatch, Offer Timeout & Concurrency Safety', () => {
     const nextDispatch = await processDispatchOrder(order1Id);
     expect(nextDispatch.status).toBe('OFFER_CREATED');
     expect(nextDispatch.riderId).toBe(rider2Id);
+  });
+
+  it('batches 2 orders on the same route onto one rider, and skips opposite-route riders', async () => {
+    mockRiders.set(rider1Id, { id: rider1Id, role: 'rider', capacity: 2, active_order_count: 1 });
+    mockRiders.set(rider2Id, { id: rider2Id, role: 'rider', capacity: 2, active_order_count: 0 });
+
+    // Rider 1 is carrying order1 going to (12.98, 77.60)
+    mockOrders.set(order1Id, {
+      id: order1Id,
+      status: 'PICKED_UP',
+      rider_id: rider1Id,
+      pickup_lat: 12.9716,
+      pickup_lng: 77.5946,
+      delivery_lat: 12.98,
+      delivery_lng: 77.6,
+      total: 200,
+    });
+
+    // Order 2 is on the SAME route -> should batch onto closer Rider 1
+    mockOrders.set(order2Id, {
+      id: order2Id,
+      status: 'READY',
+      rider_id: null,
+      pickup_lat: 12.972,
+      pickup_lng: 77.595,
+      delivery_lat: 12.981,
+      delivery_lng: 77.601,
+      total: 220,
+    });
+
+    nearbyRidersList = [
+      { rider_id: rider1Id, distance_km: 0.2 },
+      { rider_id: rider2Id, distance_km: 1.0 },
+    ];
+
+    const batchedRes = await processDispatchOrder(order2Id);
+    expect(batchedRes.status).toBe('OFFER_CREATED');
+    expect(batchedRes.riderId).toBe(rider1Id);
+    expect(batchedRes.batched).toBe(true);
+
+    // Order 3 goes 8km in the opposite direction -> should skip Rider 1 and pick free Rider 2
+    mockOrders.set(order3Id, {
+      id: order3Id,
+      status: 'READY',
+      rider_id: null,
+      pickup_lat: 12.972,
+      pickup_lng: 77.595,
+      delivery_lat: 12.91,
+      delivery_lng: 77.53,
+      total: 180,
+    });
+
+    const oppositeRes = await processDispatchOrder(order3Id);
+    expect(oppositeRes.status).toBe('OFFER_CREATED');
+    expect(oppositeRes.riderId).toBe(rider2Id);
+    expect(oppositeRes.batched).toBe(false);
   });
 });

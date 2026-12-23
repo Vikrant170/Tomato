@@ -1,7 +1,7 @@
 import { config } from '../../config.js';
 import { query, withTransaction } from '../../db/index.js';
 import { AppError } from '../../errors.js';
-import { estimateOrderEtaSeconds } from '../../utils/geo.js';
+import { estimateOrderEtaSeconds, evaluateRouteBatch } from '../../utils/geo.js';
 import {
   findNearestOnlineRiders,
   getRiderLocation,
@@ -18,15 +18,17 @@ export interface PendingOfferDTO {
 
 export async function processDispatchOrder(
   orderId: string
-): Promise<{ status: string; offerId?: string; riderId?: string }> {
+): Promise<{ status: string; offerId?: string; riderId?: string; batched?: boolean }> {
   const orderRes = await query<{
     id: string;
     status: string;
     rider_id: string | null;
     pickup_lat: number;
     pickup_lng: number;
+    delivery_lat: number;
+    delivery_lng: number;
   }>(
-    `SELECT id, status, rider_id, pickup_lat, pickup_lng
+    `SELECT id, status, rider_id, pickup_lat, pickup_lng, delivery_lat, delivery_lng
      FROM orders WHERE id = $1`,
     [orderId]
   );
@@ -57,6 +59,8 @@ export async function processDispatchOrder(
   const excludedRiderIds = new Set(priorOffersRes.rows.map((r) => r.rider_id));
 
   let selectedRiderId: string | null = null;
+  let selectedBatched = false;
+  let selectedDetourKm: number | null = null;
 
   for (const radiusKm of SEARCH_RADII_KM) {
     const nearby = await findNearestOnlineRiders({
@@ -72,20 +76,78 @@ export async function processDispatchOrder(
 
     if (candidateIds.length === 0) continue;
 
-    const eligibleRes = await query<{ id: string }>(
-      `SELECT id FROM users
+    const eligibleRes = await query<{
+      id: string;
+      active_order_count: number;
+    }>(
+      `SELECT id, active_order_count FROM users
        WHERE id = ANY($1::uuid[])
          AND role = 'rider'
          AND active_order_count < capacity`,
       [candidateIds]
     );
-    const eligibleSet = new Set(eligibleRes.rows.map((r) => r.id));
+    const eligibleMap = new Map(
+      eligibleRes.rows.map((r) => [r.id, r.active_order_count])
+    );
 
-    const nearestEligible = candidateIds.find((id) => eligibleSet.has(id));
-    if (nearestEligible) {
-      selectedRiderId = nearestEligible;
-      break;
+    const busyIds = eligibleRes.rows
+      .filter((r) => r.active_order_count > 0)
+      .map((r) => r.id);
+
+    const activeOrderMap = new Map<
+      string,
+      {
+        pickup_lat: number;
+        pickup_lng: number;
+        delivery_lat: number;
+        delivery_lng: number;
+      }
+    >();
+
+    if (busyIds.length > 0) {
+      const activeRes = await query<{
+        rider_id: string;
+        pickup_lat: number;
+        pickup_lng: number;
+        delivery_lat: number;
+        delivery_lng: number;
+      }>(
+        `SELECT rider_id, pickup_lat, pickup_lng, delivery_lat, delivery_lng
+         FROM orders
+         WHERE rider_id = ANY($1::uuid[])
+           AND status IN ('READY', 'PICKED_UP')`,
+        [busyIds]
+      );
+      for (const row of activeRes.rows) {
+        if (!activeOrderMap.has(row.rider_id)) {
+          activeOrderMap.set(row.rider_id, row);
+        }
+      }
     }
+
+    for (const id of candidateIds) {
+      const activeCount = eligibleMap.get(id);
+      if (activeCount === undefined) continue;
+
+      if (activeCount === 0) {
+        selectedRiderId = id;
+        selectedBatched = false;
+        break;
+      }
+
+      const existingOrder = activeOrderMap.get(id);
+      if (existingOrder) {
+        const { batchable, detourKm } = evaluateRouteBatch(existingOrder, order);
+        if (batchable) {
+          selectedRiderId = id;
+          selectedBatched = true;
+          selectedDetourKm = detourKm;
+          break;
+        }
+      }
+    }
+
+    if (selectedRiderId) break;
   }
 
   if (!selectedRiderId) {
@@ -109,7 +171,12 @@ export async function processDispatchOrder(
       [
         orderId,
         selectedRiderId,
-        JSON.stringify({ offer_id: offerRes.rows[0].id, expires_at: expiresAt.toISOString() }),
+        JSON.stringify({
+          offer_id: offerRes.rows[0].id,
+          expires_at: expiresAt.toISOString(),
+          batched: selectedBatched,
+          detour_km: selectedDetourKm,
+        }),
       ]
     );
 
@@ -117,7 +184,12 @@ export async function processDispatchOrder(
   });
 
   await enqueueOfferTimeout(offer.id, orderId, config.offerTtlMs);
-  return { status: 'OFFER_CREATED', offerId: offer.id, riderId: selectedRiderId };
+  return {
+    status: 'OFFER_CREATED',
+    offerId: offer.id,
+    riderId: selectedRiderId,
+    batched: selectedBatched,
+  };
 }
 
 export async function processOfferTimeout(

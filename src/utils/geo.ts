@@ -79,3 +79,34 @@ export function estimateOrderEtaSeconds(params: {
 
   return DEFAULT_PREP_SECONDS + legRestaurantToCustomer;
 }
+
+export interface RouteEndpoints {
+  pickup_lat: number;
+  pickup_lng: number;
+  delivery_lat: number;
+  delivery_lng: number;
+}
+
+export function evaluateRouteBatch(
+  existingOrder: RouteEndpoints,
+  newOrder: RouteEndpoints,
+  maxDetourKm = 2.5
+): { batchable: boolean; detourKm: number } {
+  const pickupGapKm = haversineKm(
+    existingOrder.pickup_lat,
+    existingOrder.pickup_lng,
+    newOrder.pickup_lat,
+    newOrder.pickup_lng
+  );
+  const dropoffGapKm = haversineKm(
+    existingOrder.delivery_lat,
+    existingOrder.delivery_lng,
+    newOrder.delivery_lat,
+    newOrder.delivery_lng
+  );
+  const detourKm = Number((pickupGapKm + dropoffGapKm).toFixed(3));
+  return {
+    batchable: detourKm <= maxDetourKm,
+    detourKm,
+  };
+}
