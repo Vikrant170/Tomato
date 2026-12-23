@@ -9,6 +9,7 @@
     "start": "node dist/server.js",
     "worker": "tsx src/worker.ts",
     "migrate": "tsx src/db/migrate.ts",
+    "simulate": "tsx scripts/simulator.ts",
     "test": "vitest run"
   },
   "dependencies": {
