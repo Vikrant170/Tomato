@@ -43,53 +43,82 @@ export async function registerEvalRoutes(app: FastifyInstance): Promise<void> {
         const restaurants: Array<{ id: string; token: string }> = [];
         const customers: Array<{ id: string; token: string }> = [];
 
-        for (let i = 0; i < input.riders; i++) {
-          const lat = jitter(input.near.lat);
-          const lng = jitter(input.near.lng);
+        if (input.riders > 0) {
+          const names: string[] = [];
+          const lats: number[] = [];
+          const lngs: number[] = [];
+          const caps: number[] = [];
+          for (let i = 0; i < input.riders; i++) {
+            names.push(`Eval Rider ${i + 1}`);
+            lats.push(jitter(input.near.lat));
+            lngs.push(jitter(input.near.lng));
+            caps.push(input.rider_capacity);
+          }
           const res = await client.query<{ id: string; capacity: number }>(
             `INSERT INTO users (role, name, lat, lng, capacity)
-             VALUES ('rider', $1, $2, $3, $4)
+             SELECT 'rider', u.name, u.lat, u.lng, u.capacity
+             FROM UNNEST($1::text[], $2::double precision[], $3::double precision[], $4::int[])
+               AS u(name, lat, lng, capacity)
              RETURNING id, capacity`,
-            [`Eval Rider ${i + 1}`, lat, lng, input.rider_capacity]
+            [names, lats, lngs, caps]
           );
-          const row = res.rows[0];
-          riders.push({
-            id: row.id,
-            token: signToken({ id: row.id, role: 'rider' }),
-            capacity: row.capacity,
-          });
+          for (const row of res.rows) {
+            riders.push({
+              id: row.id,
+              token: signToken({ id: row.id, role: 'rider' }),
+              capacity: row.capacity,
+            });
+          }
         }
 
-        for (let i = 0; i < input.restaurants; i++) {
-          const lat = jitter(input.near.lat);
-          const lng = jitter(input.near.lng);
+        if (input.restaurants > 0) {
+          const names: string[] = [];
+          const lats: number[] = [];
+          const lngs: number[] = [];
+          for (let i = 0; i < input.restaurants; i++) {
+            names.push(`Eval Restaurant ${i + 1}`);
+            lats.push(jitter(input.near.lat));
+            lngs.push(jitter(input.near.lng));
+          }
           const res = await client.query<{ id: string }>(
             `INSERT INTO users (role, name, lat, lng)
-             VALUES ('restaurant', $1, $2, $3)
+             SELECT 'restaurant', u.name, u.lat, u.lng
+             FROM UNNEST($1::text[], $2::double precision[], $3::double precision[])
+               AS u(name, lat, lng)
              RETURNING id`,
-            [`Eval Restaurant ${i + 1}`, lat, lng]
+            [names, lats, lngs]
           );
-          const row = res.rows[0];
-          restaurants.push({
-            id: row.id,
-            token: signToken({ id: row.id, role: 'restaurant' }),
-          });
+          for (const row of res.rows) {
+            restaurants.push({
+              id: row.id,
+              token: signToken({ id: row.id, role: 'restaurant' }),
+            });
+          }
         }
 
-        for (let i = 0; i < input.customers; i++) {
-          const lat = jitter(input.near.lat);
-          const lng = jitter(input.near.lng);
+        if (input.customers > 0) {
+          const names: string[] = [];
+          const lats: number[] = [];
+          const lngs: number[] = [];
+          for (let i = 0; i < input.customers; i++) {
+            names.push(`Eval Customer ${i + 1}`);
+            lats.push(jitter(input.near.lat));
+            lngs.push(jitter(input.near.lng));
+          }
           const res = await client.query<{ id: string }>(
             `INSERT INTO users (role, name, lat, lng)
-             VALUES ('customer', $1, $2, $3)
+             SELECT 'customer', u.name, u.lat, u.lng
+             FROM UNNEST($1::text[], $2::double precision[], $3::double precision[])
+               AS u(name, lat, lng)
              RETURNING id`,
-            [`Eval Customer ${i + 1}`, lat, lng]
+            [names, lats, lngs]
           );
-          const row = res.rows[0];
-          customers.push({
-            id: row.id,
-            token: signToken({ id: row.id, role: 'customer' }),
-          });
+          for (const row of res.rows) {
+            customers.push({
+              id: row.id,
+              token: signToken({ id: row.id, role: 'customer' }),
+            });
+          }
         }
 
         return { riders, restaurants, customers };

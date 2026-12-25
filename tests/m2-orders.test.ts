@@ -24,15 +24,25 @@ vi.mock('../src/db/index.js', () => {
     const sql = text.trim();
 
     if (sql.startsWith('INSERT INTO users')) {
-      const id = nextUuid();
-      const roleMatch = sql.match(/VALUES \('(\w+)'/);
+      const names = (params[0] as string[]) ?? [];
+      const lats = (params[1] as number[]) ?? [];
+      const lngs = (params[2] as number[]) ?? [];
+      const caps = (params[3] as number[] | undefined) ?? [];
+      const roleMatch = sql.match(/SELECT '(\w+)'/);
       const role = roleMatch ? roleMatch[1] : 'customer';
-      const lat = Number(params[1] ?? 12.97);
-      const lng = Number(params[2] ?? 77.59);
-      const capacity = Number(params[3] ?? 1);
-      const row = { id, role, lat, lng, capacity };
-      mockUsers.set(id, row);
-      return { rows: [row], rowCount: 1 };
+      const rows = names.map((_n, idx) => {
+        const id = nextUuid();
+        const row = {
+          id,
+          role,
+          lat: Number(lats[idx] ?? 12.97),
+          lng: Number(lngs[idx] ?? 77.59),
+          capacity: Number(caps[idx] ?? 1),
+        };
+        mockUsers.set(id, row);
+        return row;
+      });
+      return { rows, rowCount: rows.length };
     }
 
     if (sql.startsWith('SELECT id, role, lat, lng FROM users')) {

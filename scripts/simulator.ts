@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 
-const BASE_URL = (process.env.BASE_URL ?? 'http://localhost:3000').replace(/\/$/, '');
+const BASE_URL = (process.env.LOCAL_BASE_URL ?? 'http://localhost:3000').replace(/\/$/, '');
 const RIDER_COUNT = Number(process.env.RIDER_COUNT ?? 100);
 const ORDER_COUNT = Number(process.env.ORDER_COUNT ?? 200);
 const RESTAURANT_COUNT = Number(process.env.RESTAURANT_COUNT ?? 10);
@@ -39,7 +39,7 @@ function sleep(ms: number): Promise<void> {
 }
 
 async function main() {
-  console.log(`Starting Tomato Live Simulator against ${BASE_URL}`);
+  console.log(`Starting Tomato Live Local Simulator against ${BASE_URL}`);
   console.log(`Riders: ${RIDER_COUNT} (capacity ${RIDER_CAPACITY}), Orders: ${ORDER_COUNT}`);
 
   // 1. Seed actors
@@ -78,7 +78,7 @@ async function main() {
   let deliveredCount = 0;
   let running = true;
 
-  // 2. Rider movement + offer polling + delivery loop (every ~5s per rider, staggered)
+  // 2. Rider movement + offer polling + delivery loop
   const riderLoop = async () => {
     while (running) {
       await Promise.all(
@@ -256,7 +256,7 @@ async function main() {
   await riderTask;
 
   const elapsedSec = ((Date.now() - startMs) / 1000).toFixed(1);
-  console.log('\n--- Simulator Summary ---');
+  console.log('\n--- Local Simulator Summary ---');
   console.log(`Elapsed:            ${elapsedSec}s`);
   console.log(`Orders Created:     ${createdOrderIds.length}`);
   console.log(`Offers Accepted:    ${acceptedOffersCount}`);
@@ -271,6 +271,6 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error('Simulator failed:', err);
+  console.error('Local Simulator failed:', err);
   process.exit(1);
 });

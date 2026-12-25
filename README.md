@@ -99,6 +99,10 @@ There are no hardcoded passwords; all roles (`customer`, `restaurant`, `rider`, 
   ```powershell
   npm run simulate
   ```
+  To run against a remote/Render URL (`BASE_URL` in `.env`):
+  ```powershell
+  npm run simulate:render
+  ```
 
 ## API & SSE Contract
 

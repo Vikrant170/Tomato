@@ -10,6 +10,7 @@
     "worker": "tsx src/worker.ts",
     "migrate": "tsx src/db/migrate.ts",
     "simulate": "tsx scripts/simulator.ts",
+    "simulate:render": "tsx --no-network-family-autoselection scripts/simulator-render.ts",
     "test": "vitest run"
   },
   "dependencies": {
