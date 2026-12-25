@@ -330,6 +330,7 @@
           }),
         });
         document.getElementById('orderId').value = order.id;
+        document.getElementById('idemKey').value = 'demo-' + Date.now();
         show('orderOut', order);
       } catch (e) {
         show('orderOut', e.message);
