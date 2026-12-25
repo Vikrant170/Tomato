@@ -450,7 +450,7 @@
       try {
         const rider = selectedRider();
         if (!rider) throw new Error('Seed riders first!');
-        if (state.offers.length === 0) await fetchOffers();
+        await fetchOffers();
         const offer = state.offers[0];
         if (!offer) throw new Error('No pending offers for this rider yet.');
         const res = await api(`/api/riders/${rider.id}/offers/${offer.offer_id}/accept`, {
@@ -460,6 +460,7 @@
         state.offers = [];
         show('riderOut', res);
       } catch (e) {
+        state.offers = [];
         show('riderOut', e.message);
       }
     }
